@@ -1,1 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360"><title>Stretch Screen</title><rect width="1200" height="360" fill="#101414"/><rect x="727" y="60" width="412" height="240" rx="25" stroke="#bafa54" stroke-opacity="0.16" stroke-width="2" fill="none"/><rect x="734" y="63" width="398" height="234" rx="24" stroke="#bafa54" stroke-opacity="0.203" stroke-width="2" fill="none"/><rect x="741" y="66" width="384" height="228" rx="23" stroke="#bafa54" stroke-opacity="0.246" stroke-width="2" fill="none"/><rect x="748" y="69" width="370" height="222" rx="22" stroke="#bafa54" stroke-opacity="0.28900000000000003" stroke-width="2" fill="none"/><rect x="755" y="72" width="356" height="216" rx="21" stroke="#bafa54" stroke-opacity="0.33199999999999996" stroke-width="2" fill="none"/><rect x="762" y="75" width="342" height="210" rx="20" stroke="#bafa54" stroke-opacity="0.375" stroke-width="2" fill="none"/><rect x="769" y="78" width="328" height="204" rx="19" stroke="#bafa54" stroke-opacity="0.41800000000000004" stroke-width="2" fill="none"/><rect x="776" y="81" width="314" height="198" rx="18" stroke="#bafa54" stroke-opacity="0.46099999999999997" stroke-width="2" fill="none"/><rect x="783" y="84" width="300" height="192" rx="17" stroke="#bafa54" stroke-opacity="0.504" stroke-width="2" fill="none"/><rect x="790" y="87" width="286" height="186" rx="16" stroke="#bafa54" stroke-opacity="0.5469999999999999" stroke-width="2" fill="none"/><rect x="797" y="90" width="272" height="180" rx="15" stroke="#bafa54" stroke-opacity="0.59" stroke-width="2" fill="none"/><rect x="804" y="93" width="258" height="174" rx="14" stroke="#bafa54" stroke-opacity="0.633" stroke-width="2" fill="none"/><rect x="811" y="96" width="244" height="168" rx="13" stroke="#bafa54" stroke-opacity="0.676" stroke-width="2" fill="none"/><rect x="818" y="99" width="230" height="162" rx="12" stroke="#bafa54" stroke-opacity="0.719" stroke-width="2" fill="none"/><rect x="825" y="102" width="216" height="156" rx="11" stroke="#bafa54" stroke-opacity="0.762" stroke-width="2" fill="none"/><rect x="832" y="105" width="202" height="150" rx="10" stroke="#bafa54" stroke-opacity="0.8049999999999999" stroke-width="2" fill="none"/><rect x="839" y="108" width="188" height="144" rx="9" stroke="#bafa54" stroke-opacity="0.848" stroke-width="2" fill="none"/><rect x="846" y="111" width="174" height="138" rx="8" stroke="#bafa54" stroke-opacity="0.891" stroke-width="2" fill="none"/><rect x="853" y="114" width="160" height="132" rx="7" stroke="#bafa54" stroke-opacity="0.9339999999999999" stroke-width="2" fill="none"/><path d="M679 180H1187M933 28V332" stroke="#bafa54" stroke-dasharray="4 7"/><path d="M888 180H978M906 162L888 180L906 198M960 162L978 180L960 198" stroke="#bafa54" stroke-width="6" fill="none"/><text x="61" y="82" font-family="Arial,Helvetica,sans-serif" font-size="18" fill="#bafa54" letter-spacing="4" font-weight="bold">ANDROID  /  DISPLAY CONTROLS</text><text x="55" y="202" font-family="Arial,Helvetica,sans-serif" font-size="84" fill="#f1f5f2" font-weight="bold" letter-spacing="-3">Stretch Screen</text><text x="62" y="267" font-family="Arial,Helvetica,sans-serif" font-size="30" fill="#f1f5f2" >Aspect ratio and resolution profiles</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360"><title>Stretch Screen</title><rect width="1200" height="360" fill="#101414"/>
+<defs>
+<linearGradient id="rim" x2=".3" y2="1"><stop stop-color="#e2e7e4"/><stop offset=".24" stop-color="#50585a"/><stop offset=".72" stop-color="#262a2d"/><stop offset="1" stop-color="#939b9c"/></linearGradient>
+<radialGradient id="light"><stop stop-color="#bafa54" stop-opacity=".21"/><stop offset="1" stop-color="#bafa54" stop-opacity="0"/></radialGradient>
+</defs>
+<ellipse cx="913" cy="180" rx="304" ry="220" fill="url(#light)"/>
+<path d="M767 61h70m28 0h37" stroke="#969f9e" stroke-width="7" stroke-linecap="round"/>
+<rect x="673" y="61" width="480" height="238" rx="40" fill="#050606" stroke="url(#rim)" stroke-width="5"/>
+<rect x="682" y="70" width="462" height="220" rx="32" fill="#191e20"/>
+<circle cx="697" cy="180" r="7" fill="#030405" stroke="#303839"/>
+<circle cx="699" cy="178" r="2" fill="#232c39"/>
+<g font-family="Arial,Helvetica,sans-serif" fill="#f5f8f6">
+<path d="M722 109l7-7m-7 7l7 7m-7-7h19" fill="none" stroke="#bafa54" stroke-width="2.5" stroke-linecap="round"/>
+<text x="752" y="117" font-size="24" font-weight="bold">Stretch Screen</text>
+<path d="M1071 108h15m-7-7 7 7-7 7m-1 0" stroke="#bafa54" stroke-width="2" fill="none"/>
+<path d="M1071 108l7-7m-7 7 7 7" stroke="#bafa54" stroke-width="2" fill="none"/>
+<rect x="1055" y="94" width="48" height="28" rx="8" fill="none" stroke="#bafa54"/>
+<path d="M756 243 A66 66 0 1 1 860 243" stroke="#394143" stroke-width="10" fill="none" stroke-linecap="round"/>
+<path d="M756 243 A66 66 0 1 1 865 169" stroke="#bafa54" stroke-width="10" fill="none" stroke-linecap="round"/>
+<circle cx="865" cy="169" r="8" fill="#fff" stroke="#bafa54" stroke-width="3"/>
+<g text-anchor="middle">
+<text x="808" y="211" font-weight="bold" font-size="32">1.10×</text>
+<text x="808" y="234" font-size="12" letter-spacing="2" fill="#b9c2be">STRETCH</text>
+<g fill="#292f32"><rect x="903" y="154" width="64" height="39" rx="12"/><rect x="1045" y="154" width="64" height="39" rx="12"/></g>
+<rect x="974" y="154" width="64" height="39" rx="12" fill="#293922" stroke="#bafa54"/>
+<g font-size="16" font-weight="bold"><text x="935" y="179">1.05×</text><text x="1006" y="179" fill="#bafa54">1.10×</text><text x="1077" y="179">1.15×</text></g>
+<rect x="903" y="207" width="206" height="44" rx="14" fill="#bafa54"/>
+<text x="1006" y="235" fill="#101414" font-size="18" font-weight="bold">Apply stretch</text>
+</g></g>
+<rect x="863" y="279" width="100" height="4" rx="2" fill="#d4d8d7"/>
+<text x="61" y="82" font-family="Arial,Helvetica,sans-serif" font-size="18" fill="#bafa54" letter-spacing="4" font-weight="bold">ANDROID  /  DISPLAY CONTROLS</text><text x="55" y="202" font-family="Arial,Helvetica,sans-serif" font-size="84" fill="#f1f5f2" font-weight="bold" letter-spacing="-3">Stretch Screen</text><text x="62" y="267" font-family="Arial,Helvetica,sans-serif" font-size="30" fill="#f1f5f2" >Aspect ratio and resolution profiles</text></svg>
