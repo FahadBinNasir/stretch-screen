@@ -13,7 +13,7 @@ public final class DisplayService extends Binder {
     private ScheduledFuture<?> rollback;
     private long deadline;
     private String active = "", pending = "";
-    private boolean automatic, confirmable;
+    private boolean automatic, confirmable, attemptedOnly;
     private String completed = "";
     static final int FRAMES = 8;
 
@@ -48,8 +48,9 @@ public final class DisplayService extends Binder {
     private void restore(String snapshot) throws IOException {
         confirmable = false;
         automatic = false;
-        if (!snapshot.isEmpty() && !snapshot.equals(completed)) display.restore(snapshot);
+        if (!snapshot.isEmpty() && !snapshot.equals(completed)) display.restore(snapshot, attemptedOnly);
         completed = snapshot;
+        attemptedOnly = false;
         active = pending = "";
         automatic = false;
         deadline = 0;
@@ -114,7 +115,9 @@ public final class DisplayService extends Binder {
                 pending = "";
                 automatic = code == AUTO;
                 try {
+                    attemptedOnly = true;
                     display.apply(active);
+                    attemptedOnly = false;
                     confirmable = !automatic;
                     arm(automatic ? 30 : 15);
                 } catch (Exception e) {
@@ -123,14 +126,19 @@ public final class DisplayService extends Binder {
                     throw e;
                 }
             } else if (code == RESTORE) {
-                try { restore(active.isEmpty() ? snapshot : active); }
+                if (active.isEmpty()) active = snapshot;
+                try { restore(active); }
                 catch (Exception failed) { if (!active.isEmpty()) arm(5); throw failed; }
             } else if (code == KEEP && confirmable && deadline > android.os.SystemClock.elapsedRealtime()) {
                 confirmable = false;
                 rollback.cancel(false);
                 deadline = 0;
+            } else if (code == KEEP && confirmable) {
+                expire();
             } else if (code == PULSE && automatic && deadline > android.os.SystemClock.elapsedRealtime()) {
                 arm(30);
+            } else if (code == PULSE && automatic) {
+                expire();
             }
         } catch (Exception e) { error = e.toString(); }
         reply.writeNoException();

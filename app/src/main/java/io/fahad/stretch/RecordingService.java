@@ -17,7 +17,8 @@ public final class RecordingService extends Service {
     static final String STOP = "record.stop", PAUSE = "record.pause";
     private static final String CHANNEL = "capture";
     private static final int ID = 4096;
-    static volatile boolean running, paused, hideOverlay;
+    static volatile boolean running, starting, paused, hideOverlay;
+    static boolean busy() { return starting || running; }
     private int rotation, width, height;
     private final DisplayManager.DisplayListener monitor = new DisplayManager.DisplayListener() {
         public void onDisplayAdded(int id) {}
@@ -76,7 +77,7 @@ public final class RecordingService extends Service {
         try {
             NotificationManager nm = getSystemService(NotificationManager.class);
             if (PAUSE.equals(i.getAction())) {
-                if (!running) stopSelf();
+                if (!running) return START_NOT_STICKY;
                 else {
                     if (paused) recorder.resume(); else recorder.pause();
                     paused = !paused;
@@ -158,6 +159,7 @@ public final class RecordingService extends Service {
         if (display == null) throw new IOException();
         recorder.start();
         running = true;
+        starting = false;
     }
 
     private void finishCapture() {
@@ -166,7 +168,7 @@ public final class RecordingService extends Service {
         getSystemService(DisplayManager.class).unregisterDisplayListener(monitor);
         boolean saved = false;
         boolean started = running;
-        running = paused = false;
+        running = starting = paused = false;
         try {
             if (started) { recorder.stop(); saved = true; }
         } catch (RuntimeException ignored) {}
@@ -176,6 +178,8 @@ public final class RecordingService extends Service {
         catch (RuntimeException ignored) {}
         try {
             if (descriptor != null) descriptor.close();
+        } catch (Exception e) { saved = false; }
+        try {
             if (legacy != null && !saved) legacy.delete();
             if (uri != null && Build.VERSION.SDK_INT >= 29) {
                 if (saved) {
@@ -183,9 +187,12 @@ public final class RecordingService extends Service {
                     values.put(MediaStore.Video.Media.IS_PENDING,0);
                     saved = getContentResolver().update(uri,values,null,null) == 1;
                 }
-                if (!saved) getContentResolver().delete(uri,null,null);
+
             }
         } catch (Exception e) { saved = false; }
+        if (!saved && uri != null) {
+            try { getContentResolver().delete(uri,null,null); } catch (RuntimeException ignored) {}
+        }
         hideOverlay = false;
         DashboardService.refresh();
         if (saved) RecordingHistory.add(this,uri != null ? uri : Uri.fromFile(legacy));

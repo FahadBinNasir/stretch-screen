@@ -8,6 +8,8 @@ import java.util.regex.Pattern;
 final class Display {
     interface WindowManager { String run(String kind, String value) throws IOException; }
     private final WindowManager wm;
+    // Only undo attempted writes when a transaction fails during preflight.
+    private boolean wroteSize, wroteDensity;
     private static final String SIZE = "size", DPI = "density";
     private static final String DIM = "[1-9][0-9]{2,4}x[1-9][0-9]{2,4}";
     private static final String DENSITY = "[1-9][0-9]{1,3}";
@@ -94,18 +96,20 @@ final class Display {
     private void change(String kind, State original, String next) throws IOException {
         if (!read(kind).same(original)) throw new IOException("Display changed. Try again.");
         if (original.value().equals(next)) return;
+        if (SIZE.equals(kind)) wroteSize = true; else wroteDensity = true;
         wm.run(kind, next);
         if (!read(kind).value().equals(next)) throw new IOException("Device refused " + kind);
     }
 
     void apply(String snapshot) throws IOException {
+        wroteSize = wroteDensity = false;
         Plan p = Plan.decode(snapshot);
         if (!read(DPI).same(p.density)) throw new IOException("Density changed. Try again.");
         change(SIZE, p.size, p.nextSize);
         try {
             change(DPI, p.density, p.nextDensity);
         } catch (IOException error) {
-            try { undo(SIZE, p.size, p.nextSize); }
+            try { if (wroteSize) undo(SIZE, p.size, p.nextSize); }
             catch (IOException failure) { error.addSuppressed(failure); }
             throw error;
         }
@@ -119,12 +123,14 @@ final class Display {
         if (!read(kind).same(original)) throw new IOException("Could not restore " + kind);
     }
 
-    void restore(String snapshot) throws IOException {
+    void restore(String snapshot) throws IOException { restore(snapshot, false); }
+
+    void restore(String snapshot, boolean attemptedOnly) throws IOException {
         Plan p = Plan.decode(snapshot);
         IOException failure = null;
-        try { undo(DPI, p.density, p.nextDensity); }
+        try { if (!attemptedOnly || wroteDensity) undo(DPI, p.density, p.nextDensity); }
         catch (IOException e) { failure = e; }
-        try { undo(SIZE, p.size, p.nextSize); }
+        try { if (!attemptedOnly || wroteSize) undo(SIZE, p.size, p.nextSize); }
         catch (IOException e) {
             if (failure == null) throw e;
             failure.addSuppressed(e);

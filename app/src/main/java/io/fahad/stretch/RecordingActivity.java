@@ -66,6 +66,11 @@ public final class RecordingActivity extends Activity {
         hide.setChecked(state == null || state.getBoolean("hide",true));
         box.addView(hide);
         start = button(box, "Choose what to record", () -> {
+            if (RecordingService.busy()) return;
+            if (Coordinator.automatic || Coordinator.until > 0 || GameMonitor.running()) {
+                Toast.makeText(this,"Stop game monitoring and finish your preview before recording.",Toast.LENGTH_LONG).show();
+                return;
+            }
             height = quality.getCheckedRadioButtonId();
             audio = microphone.isChecked();
             if (audio && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
@@ -110,9 +115,13 @@ public final class RecordingActivity extends Activity {
         super.onActivityResult(code,result,data);
         if (code == 2 && result == RESULT_OK && data != null) {
             try {
+                if (RecordingService.busy() || GameMonitor.running() || Coordinator.until > 0) return;
+                RecordingService.starting = true;
+                start.setEnabled(false);
                 startForegroundService(new Intent(this,RecordingService.class)
                     .putExtra("grant",data).putExtra("hide",hide.isChecked()).putExtra("audio",audio).putExtra("height",height));
             } catch (RuntimeException e) {
+                RecordingService.starting = false;
                 Toast.makeText(this,"Android refused recording. Open the app and try again.",Toast.LENGTH_LONG).show();
             }
         }
@@ -122,10 +131,10 @@ public final class RecordingActivity extends Activity {
         @Override public void run() {
             boolean on = RecordingService.running;
             status.setText((on ? (RecordingService.paused ? "Paused" : "Recording") :
-                "Rotation or display resizing ends the recording. Secure content can appear black. Only microphone audio is supported.")
+                "Choose orientation first. Rotation or resizing ends the clip. Stop game monitoring and keep a manual profile first. If notifications are off, return here to stop. Secure content can appear black. Only microphone audio is supported.")
                 + "\n\n" + RecordingService.location(RecordingActivity.this) + "\n");
             for (int i=0; i<quality.getChildCount(); i++) quality.getChildAt(i).setEnabled(!on);
-            start.setEnabled(!on);
+            start.setEnabled(!RecordingService.busy());
             microphone.setEnabled(!on);
             hide.setEnabled(!on);
             String recent = RecordingHistory.read(RecordingActivity.this);

@@ -18,7 +18,7 @@ final class Coordinator {
     static Runnable listener;
     private static volatile String game = "";
     private static boolean restoreOnConnect;
-    static boolean connected() { return remote != null && remote.isBinderAlive(); }
+    static boolean connected() { IBinder b = remote; return b != null && b.isBinderAlive(); }
     static void notifyUi(String text) {
         message = text;
         ui.post(() -> { if (listener != null) listener.run(); });
@@ -34,7 +34,7 @@ final class Coordinator {
                 return;
             }
             Shizuku.bindUserService(new Shizuku.UserServiceArgs(new ComponentName(app, DisplayService.class))
-                .daemon(true).processNameSuffix("display").version(2), connection(app));
+                .daemon(true).processNameSuffix("display").version(3), connection(app));
         } catch (RuntimeException e) { notifyUi("Shizuku unavailable. Check permission."); }
     }
     private static ServiceConnection connection(Context app) {
@@ -70,25 +70,26 @@ final class Coordinator {
         } finally { in.recycle(); out.recycle(); }
     }
 
-    private static void execute(Context app, int action, int factor, int dpi, int quality) {
+    private static boolean execute(Context app, int action, int factor, int dpi, int quality) {
         try {
             String backup = Recovery.load(app);
             if (action == PREVIEW || action == AUTO) {
+                if (RecordingService.busy()) throw new IOException("Stop recording before resizing.");
                 if (!backup.isEmpty() || active) throw new IOException("Restore the previous profile first.");
                 backup = call(PLAN,"",factor,dpi,quality);
                 if (backup.isEmpty() || !Recovery.save(app,backup)) throw new IOException("Cannot save recovery data.");
             }
             String live = call(action,backup,0,0,0);
             if (action == RESTORE) {
-                Recovery.clear(app);
+                if (!Recovery.clear(app)) throw new IOException("Could not remove saved profile.");
                 game = "";
-            } else if (action == STATUS && live.isEmpty() && !backup.isEmpty()) {
+            } else if ((action == STATUS || action == PULSE || action == KEEP) && live.isEmpty() && !backup.isEmpty()) {
                 // The service might have restarted. Reconcile via guarded restore.
                 call(RESTORE,backup,0,0,0);
-                Recovery.clear(app);
+                if (!Recovery.clear(app)) throw new IOException("Could not remove saved profile.");
                 game = "";
             }
-            notifyUi(!active ? "Ready · original display" : automatic ? "Game profile active" :
+            notifyUi(action == KEEP && !active ? "Preview expired. Check display settings." : !active ? "Ready · no active profile" : automatic ? "Game profile active" :
                 until == 0 ? "Custom size active" : "Temporary size · confirm or wait for restore");
             if (active && !automatic && until > 0) {
                 long stamp = until;
@@ -96,8 +97,10 @@ final class Coordinator {
                     if (until == stamp && connected()) request(app, STATUS,0,0,0);
                 }, Math.max(1200,stamp-SystemClock.elapsedRealtime()+700));
             }
+            return true;
         } catch (Exception e) {
             notifyUi("Display check failed. " + e.getMessage() + " Reconnect or restore.");
+            return false;
         }
     }
     static void request(Context c,int action,int factor,int dpi,int quality) {
@@ -113,9 +116,12 @@ final class Coordinator {
             if (active && automatic) game = pkg; else ui.post(failed);
         });
     }
-    static void heartbeat(Context c,String pkg) {
+    static void heartbeat(Context c,String pkg,Runnable failed) {
         Context app = c.getApplicationContext();
-        queue.execute(() -> { if (automatic && game.equals(pkg)) execute(app,PULSE,0,0,0); });
+        queue.execute(() -> {
+            if (!automatic || !game.equals(pkg) || !execute(app,PULSE,0,0,0) || !automatic)
+                ui.post(failed);
+        });
     }
     private static final ExecutorService sampling = Executors.newSingleThreadExecutor();
     private static volatile boolean measuring;

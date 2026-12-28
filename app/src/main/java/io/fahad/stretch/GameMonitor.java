@@ -45,7 +45,7 @@ public final class GameMonitor extends Service implements Runnable {
             startForeground(724, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
         else startForeground(724, note);
         if (!running) {
-            cursor = System.currentTimeMillis() - 10000;
+            lastEvent = cursor = System.currentTimeMillis();
             running = true;
             handler.post(this);
         }
@@ -54,7 +54,7 @@ public final class GameMonitor extends Service implements Runnable {
 
     @Override public void run() {
         try {
-            if (!allowed(this)) { stopSelf(); return; }
+            if (!Coordinator.connected() || !allowed(this)) { stopSelf(); return; }
             long now = System.currentTimeMillis();
             if (now < cursor || now - cursor > 30000) {
                 leave();
@@ -100,7 +100,7 @@ public final class GameMonitor extends Service implements Runnable {
             leave();
             return;
         }
-        if (spec == null) return;
+        if (spec == null || RecordingService.busy()) return;
         if (active == null) {
             int[] values = Games.parse(spec);
             active = foreground;
@@ -115,7 +115,10 @@ public final class GameMonitor extends Service implements Runnable {
                 }
             });
         } else if (now - lastHeartbeat >= 6000) {
-            Coordinator.heartbeat(this, active);
+            String requested = active;
+            Coordinator.heartbeat(this, active, () -> {
+                if (requested.equals(active)) stopSelf();
+            });
             lastHeartbeat = now;
         }
     }

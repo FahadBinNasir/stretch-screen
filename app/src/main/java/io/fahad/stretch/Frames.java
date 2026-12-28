@@ -24,6 +24,8 @@ final class Frames {
             String[] fields = line.trim().split("\\s+");
             if (fields.length != 3) continue;
             try {
+                Long.parseLong(fields[0]);
+                Long.parseLong(fields[2]);
                 long t = Long.parseLong(fields[1]);
                 if (t > 0 && t <= now && t >= now-1_000_000_000L) frames.add(t);
             } catch (NumberFormatException ignored) {}

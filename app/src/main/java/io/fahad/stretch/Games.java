@@ -60,6 +60,7 @@ final class Games {
     }
 
     private static void confirm(Activity a) {
+        if (RecordingService.busy()) { note(a,"Stop recording first."); return; }
         if (!Coordinator.connected()) { note(a,"Connect Shizuku first."); return; }
         if (!Recovery.load(a).isEmpty()) { note(a,"Restore your display before monitoring."); return; }
         new AlertDialog.Builder(a).setTitle("Apply profiles automatically?")

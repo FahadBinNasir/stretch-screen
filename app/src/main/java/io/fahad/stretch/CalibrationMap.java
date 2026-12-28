@@ -11,7 +11,7 @@ final class CalibrationMap {
     float maxError;
 
     CalibrationMap(int width, int height, float density) {
-        if (width <= 0 || height <= 0 || density <= 0) throw new IllegalArgumentException();
+        if (width <= 0 || height <= 0 || !Float.isFinite(density) || density <= 0) throw new IllegalArgumentException();
         this.width = width;
         this.height = height;
         float shorter = Math.min(width, height);
