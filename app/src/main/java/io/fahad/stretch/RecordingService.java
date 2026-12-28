@@ -17,7 +17,23 @@ public final class RecordingService extends Service {
     static final String STOP = "record.stop", PAUSE = "record.pause";
     private static final String CHANNEL = "capture";
     private static final int ID = 4096;
-    static volatile boolean running, paused;
+    static volatile boolean running, paused, hideOverlay;
+    private int rotation, width, height;
+    private final DisplayManager.DisplayListener monitor = new DisplayManager.DisplayListener() {
+        public void onDisplayAdded(int id) {}
+        public void onDisplayRemoved(int id) {
+            if (id == android.view.Display.DEFAULT_DISPLAY) finishCapture();
+        }
+        public void onDisplayChanged(int id) {
+            if (finished || id != android.view.Display.DEFAULT_DISPLAY) return;
+            android.view.Display screen = getSystemService(DisplayManager.class).getDisplay(id);
+            if (screen == null) { finishCapture(); return; }
+            DisplayMetrics metrics = new DisplayMetrics();
+            screen.getRealMetrics(metrics);
+            if (rotation != screen.getRotation() || width != metrics.widthPixels ||
+                height != metrics.heightPixels) finishCapture();
+        }
+    };
 
     private MediaRecorder recorder;
     private MediaProjection projection;
@@ -66,7 +82,7 @@ public final class RecordingService extends Service {
                     paused = !paused;
                     nm.notify(ID,notice());
                 }
-            } else if (!running) {
+            } else if (projection == null) {
                 boolean mic = i.getBooleanExtra("audio",false);
                 nm.createNotificationChannel(new NotificationChannel(CHANNEL,"Recording",NotificationManager.IMPORTANCE_LOW));
                 if (Build.VERSION.SDK_INT >= 29) {
@@ -78,7 +94,16 @@ public final class RecordingService extends Service {
                 projection = getSystemService(MediaProjectionManager.class)
                     .getMediaProjection(Activity.RESULT_OK,grant);
                 projection.registerCallback(callback,new Handler(Looper.getMainLooper()));
-                begin(mic,i.getIntExtra("height",720));
+                hideOverlay = i.getBooleanExtra("hide",true);
+                DashboardService.refresh();
+                new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                    if (finished) return;
+                    try { begin(mic,i.getIntExtra("height",720)); }
+                    catch (Exception e) {
+                        Toast.makeText(this,"Cannot start encoder. Try a lower resolution.",Toast.LENGTH_LONG).show();
+                        finishCapture();
+                    }
+                }, 300);
             }
         } catch (Exception e) {
             Toast.makeText(this,"Recording unavailable. Check permissions or lower the quality.",Toast.LENGTH_LONG).show();
@@ -89,7 +114,13 @@ public final class RecordingService extends Service {
 
     private void begin(boolean mic, int limit) throws IOException {
         DisplayMetrics m = new DisplayMetrics();
-        getSystemService(DisplayManager.class).getDisplay(android.view.Display.DEFAULT_DISPLAY).getRealMetrics(m);
+        DisplayManager dm = getSystemService(DisplayManager.class);
+        android.view.Display screen = dm.getDisplay(android.view.Display.DEFAULT_DISPLAY);
+        screen.getRealMetrics(m);
+        rotation = screen.getRotation();
+        width = m.widthPixels;
+        height = m.heightPixels;
+        dm.registerDisplayListener(monitor,new Handler(Looper.getMainLooper()));
         float scale = Math.min(1f, Math.min(limit/(float)Math.min(m.widthPixels,m.heightPixels),
             1920f/Math.max(m.widthPixels,m.heightPixels)));
         int w = ((int)(m.widthPixels*scale)/16)*16, h = ((int)(m.heightPixels*scale)/16)*16;
@@ -132,6 +163,7 @@ public final class RecordingService extends Service {
     private void finishCapture() {
         if (finished) return;
         finished = true;
+        getSystemService(DisplayManager.class).unregisterDisplayListener(monitor);
         boolean saved = false;
         boolean started = running;
         running = paused = false;
@@ -154,6 +186,9 @@ public final class RecordingService extends Service {
                 if (!saved) getContentResolver().delete(uri,null,null);
             }
         } catch (Exception e) { saved = false; }
+        hideOverlay = false;
+        DashboardService.refresh();
+        if (saved) RecordingHistory.add(this,uri != null ? uri : Uri.fromFile(legacy));
         stopForeground(STOP_FOREGROUND_REMOVE);
         if (started) Toast.makeText(this,saved ? location(this) : "Could not save recording",Toast.LENGTH_LONG).show();
         stopSelf();
