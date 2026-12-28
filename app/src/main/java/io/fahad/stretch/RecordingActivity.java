@@ -9,7 +9,9 @@ import android.os.*;
 import android.widget.*;
 
 public final class RecordingActivity extends Activity {
-    private CheckBox microphone;
+    private CheckBox microphone, hide;
+    private LinearLayout history;
+    private String lastHistory;
     private RadioGroup quality;
     private Button start, pause, stop;
     private TextView status;
@@ -59,6 +61,10 @@ public final class RecordingActivity extends Activity {
         microphone.setText("Include microphone audio");
         microphone.setChecked(audio);
         box.addView(microphone);
+        hide = new CheckBox(this);
+        hide.setText("Hide Stretch Screen dashboard during recording");
+        hide.setChecked(state == null || state.getBoolean("hide",true));
+        box.addView(hide);
         start = button(box, "Choose what to record", () -> {
             height = quality.getCheckedRadioButtonId();
             audio = microphone.isChecked();
@@ -69,6 +75,9 @@ public final class RecordingActivity extends Activity {
         pause = button(box, "Pause", () -> send(RecordingService.PAUSE));
         stop = button(box, "Stop and save", () -> send(RecordingService.STOP));
         button(box, "Back", this::finish);
+        history = new LinearLayout(this);
+        history.setOrientation(LinearLayout.VERTICAL);
+        box.addView(history);
         setContentView(scroll);
     }
 
@@ -93,6 +102,7 @@ public final class RecordingActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle state) {
         state.putInt("height",quality.getCheckedRadioButtonId());
         state.putBoolean("audio",microphone.isChecked());
+        state.putBoolean("hide",hide.isChecked());
         super.onSaveInstanceState(state);
     }
 
@@ -101,7 +111,7 @@ public final class RecordingActivity extends Activity {
         if (code == 2 && result == RESULT_OK && data != null) {
             try {
                 startForegroundService(new Intent(this,RecordingService.class)
-                    .putExtra("grant",data).putExtra("audio",audio).putExtra("height",height));
+                    .putExtra("grant",data).putExtra("hide",hide.isChecked()).putExtra("audio",audio).putExtra("height",height));
             } catch (RuntimeException e) {
                 Toast.makeText(this,"Android refused recording. Open the app and try again.",Toast.LENGTH_LONG).show();
             }
@@ -112,11 +122,17 @@ public final class RecordingActivity extends Activity {
         @Override public void run() {
             boolean on = RecordingService.running;
             status.setText((on ? (RecordingService.paused ? "Paused" : "Recording") :
-                "Set orientation before starting. Secure content can appear black. Only microphone audio is supported.")
+                "Rotation or display resizing ends the recording. Secure content can appear black. Only microphone audio is supported.")
                 + "\n\n" + RecordingService.location(RecordingActivity.this) + "\n");
             for (int i=0; i<quality.getChildCount(); i++) quality.getChildAt(i).setEnabled(!on);
             start.setEnabled(!on);
             microphone.setEnabled(!on);
+            hide.setEnabled(!on);
+            String recent = RecordingHistory.read(RecordingActivity.this);
+            if (!recent.equals(lastHistory)) {
+                lastHistory = recent;
+                RecordingHistory.render(RecordingActivity.this,history,recent);
+            }
             pause.setEnabled(on);
             pause.setText(RecordingService.paused ? "Resume" : "Pause");
             stop.setEnabled(on);
