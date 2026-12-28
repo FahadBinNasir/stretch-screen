@@ -60,6 +60,8 @@ final class Games {
     }
 
     private static void confirm(Activity a) {
+        if (!Coordinator.connected()) { note(a,"Connect Shizuku first."); return; }
+        if (!Recovery.load(a).isEmpty()) { note(a,"Restore your display before monitoring."); return; }
         new AlertDialog.Builder(a).setTitle("Apply profiles automatically?")
             .setMessage("Connect Shizuku first. While monitoring is on, recent app switches are read locally. Saved apps can resize the entire display without another prompt. Leaving the app requests restoration. Test settings manually first.")
             .setNegativeButton("Cancel",null).setPositiveButton("Start", (d,i) -> {

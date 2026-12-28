@@ -22,12 +22,12 @@ public final class DashboardService extends Service implements Runnable {
     private LinearLayout panel, details;
     private TextView handle, stats;
     private boolean attached;
-    private static volatile DashboardService current;
+    private static volatile java.lang.ref.WeakReference<DashboardService> current = new java.lang.ref.WeakReference<>(null);
 
     static void refresh() {
-        DashboardService service = current;
+        DashboardService service = current.get();
         if (service != null) service.handler.post(() -> {
-            if (current != service) return;
+            if (current.get() != service) return;
             service.handler.removeCallbacks(service);
             service.run();
         });
@@ -147,7 +147,7 @@ public final class DashboardService extends Service implements Runnable {
         });
         manager.addView(panel, frame);
         attached = true;
-        current = this;
+        current = new java.lang.ref.WeakReference<>(this);
     }
 
     private void position() {
@@ -195,7 +195,7 @@ public final class DashboardService extends Service implements Runnable {
     }
 
     @Override public void onDestroy() {
-        current = null;
+        current.clear();
         handler.removeCallbacksAndMessages(null);
         if (attached) {
             attached = false;

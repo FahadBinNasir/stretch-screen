@@ -12,7 +12,7 @@ public final class GameMonitor extends Service implements Runnable {
     private static final String CHANNEL = "game-profiles";
     private static volatile boolean running;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private long cursor, lastHeartbeat, lostAt;
+    private long lastEvent, cursor, lastHeartbeat, lostAt;
     private String foreground, active, applied;
 
     static boolean running() { return running; }
@@ -59,17 +59,22 @@ public final class GameMonitor extends Service implements Runnable {
             if (now < cursor || now - cursor > 30000) {
                 leave();
                 foreground = null;
-                cursor = now - 5000;
+                cursor = now - 5000; lastEvent = cursor;
             }
-            UsageEvents events = getSystemService(UsageStatsManager.class).queryEvents(cursor, now);
+            UsageEvents events = getSystemService(UsageStatsManager.class).queryEvents(cursor - 5000, now);
             cursor = now;
             if (events == null || !getSystemService(PowerManager.class).isInteractive()
                 || getSystemService(KeyguardManager.class).isKeyguardLocked()) {
                 foreground = null;
+                lastEvent = now;
                 leave();
             } else {
                 UsageEvents.Event event = new UsageEvents.Event();
                 while (events.getNextEvent(event)) {
+                    if (event.getTimeStamp() < lastEvent) continue;
+                    if (event.getEventType() != UsageEvents.Event.MOVE_TO_FOREGROUND &&
+                        event.getEventType() != UsageEvents.Event.MOVE_TO_BACKGROUND) continue;
+                    lastEvent = event.getTimeStamp();
                     String pkg = event.getPackageName();
                     if (event.getEventType() == UsageEvents.Event.MOVE_TO_FOREGROUND) foreground = pkg;
                     else if (event.getEventType() == UsageEvents.Event.MOVE_TO_BACKGROUND
@@ -101,7 +106,14 @@ public final class GameMonitor extends Service implements Runnable {
             active = foreground;
             applied = spec;
             lastHeartbeat = now;
-            Coordinator.auto(this, active, values[0], values[1], values[2]);
+            String requested = active;
+            Coordinator.auto(this, active, values[0], values[1], values[2], () -> {
+                if (requested.equals(active)) {
+                    android.widget.Toast.makeText(this,"Profile not applied. Check Shizuku and restore your display.",
+                        android.widget.Toast.LENGTH_LONG).show();
+                    stopSelf();
+                }
+            });
         } else if (now - lastHeartbeat >= 6000) {
             Coordinator.heartbeat(this, active);
             lastHeartbeat = now;

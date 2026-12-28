@@ -6,19 +6,22 @@ import java.io.*;
 import java.util.concurrent.*;
 
 public final class DisplayService extends Binder {
-    static final int PREVIEW = 1, KEEP = 2, RESTORE = 3, STATUS = 4;
+    static final int PREVIEW = 1, KEEP = 2, RESTORE = 3, STATUS = 4, PLAN = 5, AUTO = 6, PULSE = 7;
     static final String TOKEN = "io.fahad.stretch.DisplayService";
     private final Display display = new Display(DisplayService::wm);
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor();
     private ScheduledFuture<?> rollback;
     private long deadline;
-    private int factor;
+    private String active = "", pending = "";
+    private boolean automatic, confirmable;
+    private String completed = "";
+    static final int FRAMES = 8;
 
     public DisplayService() {}
 
-    private static String wm(String size) throws IOException {
-        Process process = (size == null ? new ProcessBuilder("/system/bin/wm", "size")
-            : new ProcessBuilder("/system/bin/wm", "size", size)).redirectErrorStream(true).start();
+    private static String wm(String kind, String size) throws IOException {
+        Process process = (size == null ? new ProcessBuilder("/system/bin/wm", kind)
+            : new ProcessBuilder("/system/bin/wm", kind, size)).redirectErrorStream(true).start();
         try {
             if (!process.waitFor(4, TimeUnit.SECONDS)) {
                 process.destroyForcibly();
@@ -36,43 +39,105 @@ public final class DisplayService extends Binder {
         }
     }
 
-    private synchronized void expire() {
-        if (deadline == 0 || android.os.SystemClock.elapsedRealtime() < deadline) return;
-        try { display.restore(); deadline = 0; }
-        catch (IOException e) { rollback = timer.schedule(this::expire, 5, TimeUnit.SECONDS); }
+    private void arm(int seconds) {
+        if (rollback != null) rollback.cancel(false);
+        deadline = android.os.SystemClock.elapsedRealtime() + seconds * 1000L;
+        rollback = timer.schedule(this::expire, seconds, TimeUnit.SECONDS);
     }
 
-    @Override protected synchronized boolean onTransact(int code, Parcel data, Parcel reply, int flags) {
+    private void restore(String snapshot) throws IOException {
+        confirmable = false;
+        automatic = false;
+        if (!snapshot.isEmpty() && !snapshot.equals(completed)) display.restore(snapshot);
+        completed = snapshot;
+        active = pending = "";
+        automatic = false;
+        deadline = 0;
+        if (rollback != null) rollback.cancel(false);
+    }
+
+    private synchronized void expire() {
+        if (deadline == 0) return;
+        if (android.os.SystemClock.elapsedRealtime() < deadline) {
+            rollback = timer.schedule(this::expire, 1, TimeUnit.SECONDS);
+            return;
+        }
+        try { restore(active); }
+        catch (Exception e) { arm(5); }
+    }
+
+    private static String dump(String... args) throws Exception {
+        Process p = new ProcessBuilder(args).redirectErrorStream(true).start();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
+            StringBuilder text = new StringBuilder();
+            for (String line; (line = reader.readLine()) != null && text.length()<262144;)
+                text.append(line).append('\n');
+            return text.toString();
+        } finally { p.destroyForcibly(); }
+    }
+
+    @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) {
+        if (code == FRAMES && reply != null) {
+            data.enforceInterface(TOKEN);
+            int rate = 0;
+            try {
+                String pkg = data.readString();
+                String layer = Frames.layer(dump("/system/bin/dumpsys","-t","1","SurfaceFlinger","--list"),pkg);
+                if (layer != null) rate = Frames.fps(dump("/system/bin/dumpsys","-t","1",
+                    "SurfaceFlinger","--latency",layer),System.nanoTime());
+            } catch (Exception unavailable) { rate = 0; }
+            reply.writeNoException();
+            reply.writeInt(rate);
+            return true;
+        }
+        return mutate(code,data,reply,flags);
+    }
+
+    private synchronized boolean mutate(int code, Parcel data, Parcel reply, int flags) {
         if (code == 16777114) {
-            try { display.restore(); } catch (IOException ignored) {}
+            try { restore(active); } catch (Exception ignored) {}
             System.exit(0);
         }
-        if (code < PREVIEW || code > STATUS || reply == null) return false;
+        if (code < PREVIEW || code > PULSE || reply == null) return false;
         data.enforceInterface(TOKEN);
+        String snapshot = data.readString();
         String error = "";
         try {
-            if (code == PREVIEW && !display.active()) {
-                try { factor = data.readInt(); display.preview(factor); }
-                finally {
-                    if (display.active()) {
-                        deadline = android.os.SystemClock.elapsedRealtime() + 15000;
-                        rollback = timer.schedule(this::expire, 15, TimeUnit.SECONDS);
-                    }
+            if (code == PLAN) {
+                if (!active.isEmpty()) throw new IOException("Restore first");
+                pending = display.plan(data.readInt(), data.readInt(), data.readInt());
+            } else if (code == PREVIEW || code == AUTO) {
+                if (pending.isEmpty() || !pending.equals(snapshot) || !active.isEmpty())
+                    throw new IOException("Expired plan");
+                completed = "";
+                active = pending;
+                pending = "";
+                automatic = code == AUTO;
+                try {
+                    display.apply(active);
+                    confirmable = !automatic;
+                    arm(automatic ? 30 : 15);
+                } catch (Exception e) {
+                    automatic = false;
+                    try { restore(active); } catch (Exception failed) { arm(5); }
+                    throw e;
                 }
             } else if (code == RESTORE) {
-                display.restore();
-                deadline = 0;
-                if (rollback != null) rollback.cancel(false);
-            } else if (code == KEEP && deadline > android.os.SystemClock.elapsedRealtime()) {
+                try { restore(active.isEmpty() ? snapshot : active); }
+                catch (Exception failed) { if (!active.isEmpty()) arm(5); throw failed; }
+            } else if (code == KEEP && confirmable && deadline > android.os.SystemClock.elapsedRealtime()) {
+                confirmable = false;
                 rollback.cancel(false);
                 deadline = 0;
+            } else if (code == PULSE && automatic && deadline > android.os.SystemClock.elapsedRealtime()) {
+                arm(30);
             }
         } catch (Exception e) { error = e.toString(); }
         reply.writeNoException();
         reply.writeString(error);
-        reply.writeInt(display.active() ? 1 : 0);
-        reply.writeLong(deadline);
-        reply.writeInt(factor);
+        reply.writeString(code == PLAN ? pending : active);
+        reply.writeLong(confirmable || automatic ? deadline : 0);
+        reply.writeInt(automatic ? 1 : 0);
         return true;
     }
 }

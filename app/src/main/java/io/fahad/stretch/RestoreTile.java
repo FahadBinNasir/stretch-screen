@@ -21,6 +21,8 @@ public final class RestoreTile extends TileService {
         else restore();
     }
 
+    // The PendingIntent overload exists only from API 34. Older devices require Intent.
+    @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
     @SuppressWarnings("deprecation")
     private void restore() {
         if (Recovery.load(this).isEmpty()) return;

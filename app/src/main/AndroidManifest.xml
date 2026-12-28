@@ -1,5 +1,21 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="Stretch Screen" android:allowBackup="false"
+<manifest xmlns:tools="http://schemas.android.com/tools" xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Opt-in special access via ACTION_USAGE_ACCESS_SETTINGS, checked via AppOps. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
+    </queries>
+    <application android:icon="@drawable/stretch" android:label="Stretch Screen" android:allowBackup="false"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <provider android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="io.fahad.stretch.shizuku" android:enabled="true"
@@ -12,5 +28,24 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".CalibrationActivity" android:exported="false"/>
+        <activity android:name=".RecordingActivity" android:exported="false"/>
+        <service android:name=".RecordingService" android:exported="false"
+            android:foregroundServiceType="mediaProjection|microphone"/>
+        <receiver android:name=".RecoveryBoot" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/></intent-filter>
+        </receiver>
+        <service android:name=".RestoreTile" android:exported="true" android:label="Restore display"
+            android:icon="@android:drawable/ic_menu_revert" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+        </service>
+        <service android:name=".GameMonitor" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-started game profile monitoring and display restoration"/>
+        </service>
+        <service android:name=".DashboardService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-started floating display monitor and recovery controls"/>
+        </service>
     </application>
 </manifest>
