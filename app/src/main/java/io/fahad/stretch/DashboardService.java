@@ -22,6 +22,16 @@ public final class DashboardService extends Service implements Runnable {
     private LinearLayout panel, details;
     private TextView handle, stats;
     private boolean attached;
+    private static volatile DashboardService current;
+
+    static void refresh() {
+        DashboardService service = current;
+        if (service != null) service.handler.post(() -> {
+            if (current != service) return;
+            service.handler.removeCallbacks(service);
+            service.run();
+        });
+    }
 
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
 
@@ -137,6 +147,7 @@ public final class DashboardService extends Service implements Runnable {
         });
         manager.addView(panel, frame);
         attached = true;
+        current = this;
     }
 
     private void position() {
@@ -154,6 +165,11 @@ public final class DashboardService extends Service implements Runnable {
     @Override public void run() {
         if (!attached || !Settings.canDrawOverlays(this)) { stopSelf(); return; }
         try {
+            panel.setVisibility(RecordingService.hideOverlay ? View.GONE : View.VISIBLE);
+            if (RecordingService.hideOverlay) {
+                handler.postDelayed(this, 2000);
+                return;
+            }
             boolean expanded = details.getVisibility() == View.VISIBLE;
             Intent battery = registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             int level = battery == null ? -1 : battery.getIntExtra(BatteryManager.EXTRA_LEVEL,-1);
@@ -179,6 +195,7 @@ public final class DashboardService extends Service implements Runnable {
     }
 
     @Override public void onDestroy() {
+        current = null;
         handler.removeCallbacksAndMessages(null);
         if (attached) {
             attached = false;
