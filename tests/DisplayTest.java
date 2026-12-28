@@ -1,30 +1,55 @@
 package io.fahad.stretch;
+
+import java.io.IOException;
+
 public final class DisplayTest {
     static class Fake implements Display.WindowManager {
-        String override;
-        public String run(String size) {
-            if (size != null) override = size.equals("reset") ? null : size;
-            return "Physical size: 1080x2400\n" + (override == null ? "" : "Override size: "+override+"\n");
+        String size, dpi;
+        boolean reject;
+        public String run(String kind, String value) throws IOException {
+            boolean dim = kind.equals("size");
+            if (value != null) {
+                if (!dim && reject) throw new IOException("Rejected");
+                if (value.equals("reset")) value = null;
+                if (dim) size = value;
+                else dpi = value;
+            }
+            String override = dim ? size : dpi;
+            return "Physical " + kind + ": " + (dim ? "1080x2400" : "420") + "\n"
+                    + (override == null ? "" : "Override " + kind + ": " + override + "\n");
         }
     }
     public static void main(String[] args) throws Exception {
         Fake f = new Fake();
         Display display = new Display(f);
-        display.preview(110);
-        assert f.override.equals("1080x2182");
-        display.restore();
-        assert f.override == null;
-        f.override = "2100x1000";
-        display.preview(105);
-        assert f.override.equals("2000x1000");
-        display.restore();
-        assert f.override.equals("2100x1000");
-        display.preview(115);
-        f.override = "1920x1080";
-        display.restore();
-        assert f.override.equals("1920x1080");
-        try { display.preview(130); throw new AssertionError(); }
-        catch (IllegalArgumentException expected) { assert !display.active(); }
+        String first = display.plan(110, 360, 100);
+        display.apply(first);
+        assert f.size.equals("1080x2182") && f.dpi.equals("360");
+        new Display(f).restore(first);
+        assert f.size == null && f.dpi == null;
+        f.size = "2100x1000";
+        f.dpi = "450";
+        String second = display.plan(105, 0, 80);
+        display.apply(second);
+        assert f.size.equals("1600x800") && f.dpi.equals("450");
+        display.restore(second);
+        assert f.size.equals("2100x1000");
+        String third = display.plan(115, 300, 100);
+        display.apply(third);
+        f.size = "1920x1080";
+        display.restore(third);
+        assert f.size.equals("1920x1080") && f.dpi.equals("450");
+        try { display.apply(second); throw new AssertionError(); }
+        catch (IOException expected) { assert f.size.equals("1920x1080"); }
+        f.reject = true;
+        try { display.apply(display.plan(110, 350, 90)); throw new AssertionError(); }
+        catch (IOException expected) { assert f.size.equals("1920x1080"); }
+        for (int[] invalid : new int[][]{{116,0,100},{101,119,100},{100,641,100},{101,0,79}}) {
+            try { display.plan(invalid[0],invalid[1],invalid[2]); throw new AssertionError(); }
+            catch (IllegalArgumentException expected) {}
+        }
+        try { display.restore(first + "junk"); throw new AssertionError(); }
+        catch (IllegalArgumentException expected) {}
         try { Display.current("Unavailable"); throw new AssertionError(); }
         catch (java.io.IOException expected) {}
         System.out.println("Display tests passed");
